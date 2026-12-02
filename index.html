@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <title>九龍戦術 | KOOLON TACTICS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- ========== ロビー画面 ========== -->
+  <main id="lobby-screen" class="screen lobby-screen">
+    <div class="lobby-shell">
+      <header class="lobby-hero">
+        <div class="brand-badge">ELECTRONIC TACTICAL DUEL</div>
+        <h1 class="brand-title">
+          <span class="brand-kanji">九龍戦術</span>
+          <span class="brand-en">KOOLON TACTICS</span>
+        </h1>
+        <p class="brand-sub">数字を隠し、色を読む。9枚の心理戦ボードゲーム。</p>
+
+        <div class="rule-pills" aria-label="基本ルール要約">
+          <span class="rule-pill"><i class="dot dot-white"></i>奇数 1・3・5・7・9 = 白</span>
+          <span class="rule-pill"><i class="dot dot-black"></i>偶数 2・4・6・8 = 黒</span>
+          <span class="rule-pill rule-pill-accent">1 は 9 に勝つ（下剋上）</span>
+          <span class="rule-pill">2ゲーム先取</span>
+        </div>
+
+        <div class="lobby-utility-row">
+          <button type="button" id="lobby-rules-btn" class="btn-ghost-sm">
+            <span class="icon-q">?</span> 詳細ルール
+          </button>
+          <button type="button" id="lobby-mute-btn" class="btn-ghost-sm" aria-pressed="false">
+            <span class="mute-icon">🔊</span> <span class="mute-label">SOUND ON</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="lobby-panel">
+        <div class="profile-row">
+          <label for="nickname-input" class="field-label">プレイヤー名（任意・最大12文字）</label>
+          <input
+            id="nickname-input"
+            type="text"
+            maxlength="12"
+            placeholder="未入力時は HOST / GUEST"
+            autocomplete="nickname"
+          />
+        </div>
+
+        <div class="mode-tabs" role="tablist" aria-label="対戦モード選択">
+          <button
+            type="button"
+            role="tab"
+            id="tab-online"
+            class="mode-tab is-active"
+            aria-selected="true"
+            data-tab="online"
+          >
+            オンライン対戦 (P2P)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-cpu"
+            class="mode-tab"
+            aria-selected="false"
+            data-tab="cpu"
+          >
+            CPU 練習モード
+          </button>
+        </div>
+
+        <!-- オンライン対戦タブ -->
+        <div id="panel-online" class="tab-panel is-active">
+          <!-- ホスト作成 or 待機 -->
+          <div id="host-setup-box" class="action-card">
+            <div class="card-head">
+              <h2>部屋を作る（ホスト・赤）</h2>
+              <span class="side-chip side-host">RED</span>
+            </div>
+
+            <div class="option-row">
+              <span class="option-label">1ターンの持ち時間</span>
+              <div class="segmented" role="group" aria-label="オンライン持ち時間">
+                <button type="button" class="seg-btn is-active" data-online-timer="0">無制限</button>
+                <button type="button" class="seg-btn" data-online-timer="30">30秒</button>
+                <button type="button" class="seg-btn" data-online-timer="60">60秒</button>
+              </div>
+            </div>
+
+            <button type="button" id="create-room-btn" class="btn-primary btn-host-glow">
+              ルームを作成して招待する
+            </button>
+            <p id="host-error-msg" class="inline-error" role="alert" hidden></p>
+          </div>
+
+          <!-- ホスト待機パネル -->
+          <div id="host-waiting-box" class="action-card waiting-card" hidden>
+            <div class="card-head">
+              <h2>対戦相手を待機中...</h2>
+              <span class="pulse-badge">WAITING</span>
+            </div>
+
+            <div class="room-code-box">
+              <span class="room-code-label">ROOM ID</span>
+              <strong id="waiting-room-id" class="room-code-value">koolon------</strong>
+            </div>
+
+            <div class="invite-row">
+              <input id="invite-url-input" type="text" readonly aria-label="招待URL" />
+              <button type="button" id="copy-invite-btn" class="btn-accent-sm">URLコピー</button>
+            </div>
+
+            <p id="host-wait-status" class="wait-hint">
+              招待URLを対戦相手に共有してください。相手が開くと自動で対戦が始まります。
+            </p>
+            <button type="button" id="cancel-host-btn" class="btn-secondary-sm">待機をキャンセル</button>
+          </div>
+
+          <!-- ゲスト参加 -->
+          <div id="guest-join-box" class="action-card">
+            <div class="card-head">
+              <h2>部屋に入る（ゲスト・青）</h2>
+              <span class="side-chip side-guest">BLUE</span>
+            </div>
+            <form id="join-room-form" class="join-form" novalidate>
+              <input
+                id="room-id-input"
+                type="text"
+                placeholder="ルームID (例: koolon-ab34x)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="submit" id="join-room-btn" class="btn-primary btn-guest-glow">
+                参加
+              </button>
+            </form>
+            <p id="join-error-msg" class="inline-error" role="alert" hidden></p>
+          </div>
+        </div>
+
+        <!-- CPU練習タブ -->
+        <div id="panel-cpu" class="tab-panel" hidden>
+          <div class="action-card">
+            <div class="card-head">
+              <h2>ソロ練習（対CPU）</h2>
+              <span class="side-chip side-cpu">AI</span>
+            </div>
+
+            <div class="option-row">
+              <span class="option-label">CPUの強さ</span>
+              <div class="segmented" role="group" aria-label="CPU難易度">
+                <button type="button" class="seg-btn" data-cpu-diff="easy">よわい（ランダム）</button>
+                <button type="button" class="seg-btn is-active" data-cpu-diff="hard">つよい（読み合い）</button>
+              </div>
+            </div>
+
+            <div class="option-row">
+              <span class="option-label">1ターンの持ち時間</span>
+              <div class="segmented" role="group" aria-label="CPU持ち時間">
+                <button type="button" class="seg-btn is-active" data-cpu-timer="0">無制限</button>
+                <button type="button" class="seg-btn" data-cpu-timer="30">30秒</button>
+                <button type="button" class="seg-btn" data-cpu-timer="60">60秒</button>
+              </div>
+            </div>
+
+            <button type="button" id="start-cpu-btn" class="btn-primary btn-host-glow">
+              CPU戦を開始する
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ========== 対戦画面 ========== -->
+  <section id="game-screen" class="screen game-screen" hidden>
+    <div class="board-frame">
+      <!-- トップバー -->
+      <header class="game-topbar">
+        <div class="topbar-left">
+          <span class="match-tag" id="game-badge">GAME 1</span>
+          <span class="round-tag" id="round-badge">ROUND 1/9</span>
+          <span class="mode-pill" id="mode-badge">ONLINE</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="game-rules-btn" class="icon-btn" title="ルール確認" aria-label="ルール確認">?</button>
+          <button type="button" id="game-mute-btn" class="icon-btn" title="サウンド切替" aria-label="サウンド切替" aria-pressed="false">🔊</button>
+          <button type="button" id="leave-game-btn" class="btn-exit">退出</button>
+        </div>
+      </header>
+
+      <!-- 1. 上部：相手エリア -->
+      <section class="opponent-zone" aria-label="相手情報">
+        <div class="player-meta-row">
+          <div class="player-id">
+            <span id="opp-color-dot" class="side-dot side-guest"></span>
+            <span id="opp-name" class="player-name">GUEST</span>
+            <span id="opp-role-tag" class="role-tag">BLUE</span>
+            <span id="opp-turn-badge" class="turn-chip" hidden>THINKING</span>
+          </div>
+          <div class="score-cluster">
+            <div class="stars" id="opp-game-stars" aria-label="相手獲得ゲーム数">
+              <span class="star" data-star="1">★</span>
+              <span class="star" data-star="2">★</span>
+            </div>
+            <div class="round-wins-pill">
+              <span class="rw-label">WIN</span>
+              <strong id="opp-round-wins" class="rw-value">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="opp-hand-bar" aria-label="相手の残り手札（色のみ公開）">
+          <div class="opp-color-group">
+            <span class="grp-label">白 <b id="opp-white-count">5</b></span>
+            <div id="opp-white-tiles" class="mini-backs"></div>
+          </div>
+          <div class="opp-divider" aria-hidden="true"></div>
+          <div class="opp-color-group">
+            <span class="grp-label">黒 <b id="opp-black-count">4</b></span>
+            <div id="opp-black-tiles" class="mini-backs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 中央：バトルアリーナ -->
+      <main class="battle-arena">
+        <div class="status-ribbon">
+          <p id="turn-status-text" class="turn-status-text">対戦準備中...</p>
+          <div id="timer-wrap" class="timer-wrap" hidden>
+            <div class="timer-track">
+              <div id="timer-bar" class="timer-bar"></div>
+            </div>
+            <span id="timer-text" class="timer-text">30s</span>
+          </div>
+        </div>
+
+        <div class="duel-stage">
+          <!-- 相手スロット -->
+          <div class="duel-slot-wrap">
+            <span class="slot-caption">OPPONENT</span>
+            <div id="opp-slot" class="card-slot is-empty" aria-label="相手の場タイル">
+              <span class="slot-placeholder">WAIT</span>
+            </div>
+          </div>
+
+          <!-- 勝敗判定 LED コア -->
+          <div id="judge-core" class="judge-core" data-state="idle">
+            <div class="led-array" aria-hidden="true">
+              <span class="led"></span>
+              <span class="led"></span>
+              <span class="led"></span>
+              <span class="led"></span>
+              <span class="led"></span>
+            </div>
+            <div id="judge-label" class="judge-label">READY</div>
+          </div>
+
+          <!-- 自分スロット -->
+          <div class="duel-slot-wrap">
+            <span class="slot-caption">YOU</span>
+            <div id="my-slot" class="card-slot is-empty" aria-label="自分の場タイル">
+              <span class="slot-placeholder">SET</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 9ラウンド履歴バー -->
+        <div class="history-strip" aria-label="ラウンド履歴">
+          <div id="history-grid" class="history-grid"></div>
+        </div>
+      </main>
+
+      <!-- 3. 下部：自分エリア -->
+      <section class="player-zone" aria-label="自分の手札と操作">
+        <div class="player-meta-row player-meta-self">
+          <div class="player-id">
+            <span id="my-color-dot" class="side-dot side-host"></span>
+            <span id="my-name" class="player-name">HOST</span>
+            <span id="my-role-tag" class="role-tag">RED</span>
+            <span id="my-first-badge" class="first-chip" hidden>先攻</span>
+          </div>
+          <div class="score-cluster">
+            <div class="stars" id="my-game-stars" aria-label="自分の獲得ゲーム数">
+              <span class="star" data-star="1">★</span>
+              <span class="star" data-star="2">★</span>
+            </div>
+            <div class="round-wins-pill">
+              <span class="rw-label">WIN</span>
+              <strong id="my-round-wins" class="rw-value">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="my-hand-grid" class="hand-grid" role="group" aria-label="自分の手札 1から9"></div>
+
+        <button type="button" id="confirm-tile-btn" class="btn-confirm" disabled>
+          タイルを選択してください
+        </button>
+      </section>
+    </div>
+  </section>
+
+  <!-- ========== ゲーム / マッチ終了オーバーレイ ========== -->
+  <div id="result-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card result-card">
+      <div id="result-kicker" class="modal-kicker">GAME 1 FINISHED</div>
+      <h2 id="result-title" class="result-title">GAME WIN</h2>
+      <p id="result-subtitle" class="result-subtitle"></p>
+
+      <div class="result-scoreboard">
+        <div class="score-box">
+          <span id="res-my-label" class="sb-name">YOU</span>
+          <strong id="res-my-score" class="sb-num">0</strong>
+          <span id="res-my-games" class="sb-games">0勝</span>
+        </div>
+        <span class="score-vs">VS</span>
+        <div class="score-box">
+          <span id="res-opp-label" class="sb-name">OPPONENT</span>
+          <strong id="res-opp-score" class="sb-num">0</strong>
+          <span id="res-opp-games" class="sb-games">0勝</span>
+        </div>
+      </div>
+
+      <!-- 双方合意制：答え合わせ -->
+      <div class="reveal-section">
+        <div class="reveal-controls">
+          <button type="button" id="reveal-request-btn" class="btn-reveal">
+            履歴を公開する（答え合わせ）
+          </button>
+          <p id="reveal-status-text" class="reveal-status">
+            双方が希望すると、このゲームの数字を開示します
+          </p>
+        </div>
+
+        <div id="reveal-table-wrap" class="reveal-table-wrap" hidden>
+          <table class="reveal-table">
+            <thead>
+              <tr>
+                <th>R</th>
+                <th id="rev-th-my">自分</th>
+                <th>結果</th>
+                <th id="rev-th-opp">相手</th>
+              </tr>
+            </thead>
+            <tbody id="reveal-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="next-action-btn" class="btn-primary btn-host-glow">
+          次のゲームへ
+        </button>
+        <p id="next-wait-text" class="wait-note" hidden>相手の準備完了を待っています...</p>
+        <button type="button" id="result-lobby-btn" class="btn-secondary">
+          ロビーへ戻る
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 接続中オーバーレイ ========== -->
+  <div id="connecting-overlay" class="overlay" hidden role="dialog" aria-modal="true">
+    <div class="modal-card compact-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2 class="modal-title">ルームへ接続中...</h2>
+      <p id="connecting-room-text" class="modal-desc"></p>
+      <button type="button" id="cancel-connect-btn" class="btn-secondary">キャンセル</button>
+    </div>
+  </div>
+
+  <!-- ========== 切断オーバーレイ ========== -->
+  <div id="disconnect-overlay" class="overlay" hidden role="dialog" aria-modal="true">
+    <div class="modal-card compact-card">
+      <div class="modal-kicker kicker-warn">CONNECTION LOST</div>
+      <h2 class="modal-title">通信が切断されました</h2>
+      <p id="disconnect-reason" class="modal-desc">対戦相手との接続が切れました。</p>
+      <button type="button" id="disconnect-lobby-btn" class="btn-primary btn-host-glow">
+        ロビーへ戻る
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== ルール早見表モーダル ========== -->
+  <div id="rules-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="modal-card rules-card">
+      <div class="rules-head">
+        <h2 id="rules-modal-title" class="modal-title">九龍戦術 ルールガイド</h2>
+        <button type="button" id="close-rules-btn" class="icon-btn" aria-label="閉じる">✕</button>
+      </div>
+      <div class="rules-body">
+        <div class="rule-block">
+          <h3>1. 手札と色の秘密</h3>
+          <p>各プレイヤーは <strong>1〜9</strong> の9枚のタイルを持ちます。相手には数字を見せず、裏面の<strong>「色」</strong>だけが見えます。</p>
+          <ul>
+            <li><strong>白タイル</strong>：奇数（1, 3, 5, 7, 9）</li>
+            <li><strong>黒タイル</strong>：偶数（2, 4, 6, 8）</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>2. 勝敗と特殊ルール「下剋上」</h3>
+          <ul>
+            <li>基本は<strong>大きい数字の勝ち</strong>（同じ数字は引き分け）。</li>
+            <li><strong>例外（下剋上）：「1」は「9」に勝利します！</strong>（1 vs 9 → 1の勝ち）</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>3. ラウンド進行・先攻交代</h3>
+          <ul>
+            <li>先攻が1枚セット → 後攻が相手の<strong>色</strong>を見て1枚セット。</li>
+            <li>数字は明かさず<strong>勝敗のみ</strong>判定されます。</li>
+            <li>次ラウンドは<strong>勝者が先攻</strong>（引き分けは前先攻を維持）。</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>4. 勝利条件・答え合わせ</h3>
+          <ul>
+            <li>最大9ラウンドで多く勝った方が1ゲーム獲得（逆転不可能な点差がついた時点で早期決着）。</li>
+            <li><strong>2ゲーム先取</strong>でマッチ勝利。</li>
+            <li>1ゲーム終了後、<strong>双方が希望したときのみ</strong>互いの数字を答え合わせできます。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
