@@ -1,11 +1,12 @@
 import { COLORS, MAX_ROUNDS, SIDES, STATES, TILE_VALUES } from './constants.js';
 import { getTileColor, isUpsetRound } from './game-logic.js';
 
-const HEX_EMBLEM_SVG = `
-<svg class="tile-emblem" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-  <polygon points="20,4 34,12 34,28 20,36 6,28 6,12" stroke="currentColor" stroke-width="2" />
-  <polygon points="20,10 28,15 28,25 20,30 12,25 12,15" stroke="currentColor" stroke-width="1.5" opacity="0.65" />
-  <circle cx="20" cy="20" r="3" fill="currentColor" />
+const CHINESE_CREST_SVG = `
+<svg class="tile-emblem" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+  <polygon points="22,3 35,8.5 41,22 35,35.5 22,41 9,35.5 3,22 9,8.5" stroke="currentColor" stroke-width="1.8" />
+  <polygon points="22,9 31,13 35,22 31,31 22,35 13,31 9,22 13,13" stroke="currentColor" stroke-width="1.2" opacity="0.7" />
+  <rect x="17" y="17" width="10" height="10" transform="rotate(45 22 22)" stroke="currentColor" stroke-width="1.4" />
+  <circle cx="22" cy="22" r="2.6" fill="currentColor" />
 </svg>
 `;
 
@@ -52,6 +53,7 @@ export class GameUI {
       oppColorDot: document.getElementById('opp-color-dot'),
       oppName: document.getElementById('opp-name'),
       oppRoleTag: document.getElementById('opp-role-tag'),
+      oppFirstBadge: document.getElementById('opp-first-badge'),
       oppTurnBadge: document.getElementById('opp-turn-badge'),
       oppGameStars: document.getElementById('opp-game-stars'),
       oppRoundWins: document.getElementById('opp-round-wins'),
@@ -162,7 +164,7 @@ export class GameUI {
     const icon = muted ? '🔇' : '🔊';
     this.el.lobbyMuteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
     this.el.lobbyMuteBtn.querySelector('.mute-icon').textContent = icon;
-    this.el.lobbyMuteBtn.querySelector('.mute-label').textContent = muted ? 'SOUND OFF' : 'SOUND ON';
+    this.el.lobbyMuteBtn.querySelector('.mute-label').textContent = muted ? '音声オフ' : '音声オン';
 
     this.el.gameMuteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
     this.el.gameMuteBtn.textContent = icon;
@@ -194,7 +196,7 @@ export class GameUI {
   }
 
   showConnecting(roomId) {
-    this.el.connectingRoomText.textContent = `ルーム「${roomId}」に接続しています...`;
+    this.el.connectingRoomText.textContent = `ルーム「${roomId}」に接続しています…`;
     this.el.connectingOverlay.hidden = false;
   }
 
@@ -254,32 +256,35 @@ export class GameUI {
   }) {
     const oppSide = mySide === SIDES.HOST ? SIDES.GUEST : SIDES.HOST;
 
-    this.el.gameBadge.textContent = `GAME ${gameNumber}`;
-    this.el.roundBadge.textContent = `ROUND ${round}/${MAX_ROUNDS}`;
+    this.el.gameBadge.textContent = `${gameNumber}戦目`;
+    this.el.roundBadge.textContent = `${round} / ${MAX_ROUNDS} 回`;
     this.el.modeBadge.textContent = modeLabel;
 
     // カラー・名前・先攻バッジ
     this.el.myColorDot.className = `side-dot ${mySide === SIDES.HOST ? 'side-host' : 'side-guest'}`;
     this.el.myName.textContent = myName;
-    this.el.myRoleTag.textContent = mySide === SIDES.HOST ? 'RED' : 'BLUE';
+    this.el.myRoleTag.textContent = mySide === SIDES.HOST ? '赤' : '青';
     this.el.myFirstBadge.hidden = firstPlayer !== mySide;
 
     this.el.oppColorDot.className = `side-dot ${oppSide === SIDES.HOST ? 'side-host' : 'side-guest'}`;
     this.el.oppName.textContent = oppName;
-    this.el.oppRoleTag.textContent = oppSide === SIDES.HOST ? 'RED' : 'BLUE';
+    this.el.oppRoleTag.textContent = oppSide === SIDES.HOST ? '赤' : '青';
+    if (this.el.oppFirstBadge) {
+      this.el.oppFirstBadge.hidden = firstPlayer !== oppSide;
+    }
     this.el.oppTurnBadge.hidden = state !== STATES.OPPONENT_TURN;
 
-    // 星（獲得ゲーム数）
+    // 獲得戦数（金印）・現在の勝利数
     this._renderStars(this.el.myGameStars, myGames);
     this._renderStars(this.el.oppGameStars, oppGames);
     this.el.myRoundWins.textContent = String(myRoundWins);
     this.el.oppRoundWins.textContent = String(oppRoundWins);
 
-    // 相手の残り手札（色別グループ表示：位置からの数字推測を防止）
+    // 相手の残り手札（白5枠・黒4枠：残数のみ表示し位置からの推測を構造的に防止）
     this.el.oppWhiteCount.textContent = String(oppRemainingCounts.white);
     this.el.oppBlackCount.textContent = String(oppRemainingCounts.black);
-    this._renderMiniBacks(this.el.oppWhiteTiles, oppRemainingCounts.white, COLORS.WHITE);
-    this._renderMiniBacks(this.el.oppBlackTiles, oppRemainingCounts.black, COLORS.BLACK);
+    this._renderMiniBacks(this.el.oppWhiteTiles, oppRemainingCounts.white, 5, COLORS.WHITE);
+    this._renderMiniBacks(this.el.oppBlackTiles, oppRemainingCounts.black, 4, COLORS.BLACK);
 
     // ステータス表示
     this.el.turnStatusText.textContent = turnStatusText;
@@ -289,11 +294,11 @@ export class GameUI {
     this._renderMySlot(myPlacedVal);
     this._renderOppSlot(oppPlacedColor);
 
-    // 判定 LED コア
+    // 判定コア
     this.el.judgeCore.dataset.state = judgeVisual;
     this.el.judgeLabel.textContent = judgeLabel;
 
-    // 履歴バー（1〜9）
+    // 履歴バー（1〜9回）
     this._renderHistoryBar(historyItems, round, mySide);
 
     // 手札（MY_TURN のみ操作可能）
@@ -313,15 +318,15 @@ export class GameUI {
     this.el.confirmTileBtn.classList.toggle('is-ready', readyToSubmit);
     if (readyToSubmit) {
       const cLabel = getTileColor(selectedTile) === COLORS.WHITE ? '白' : '黒';
-      this.el.confirmTileBtn.textContent = `「${selectedTile}（${cLabel}）」を場にセットする`;
+      this.el.confirmTileBtn.textContent = `「${selectedTile}（${cLabel}）」を場に出す`;
     } else if (state === STATES.MY_TURN) {
-      this.el.confirmTileBtn.textContent = '手札からタイルを選択してください';
+      this.el.confirmTileBtn.textContent = '手札から牌を選んでください';
     } else if (state === STATES.OPPONENT_TURN) {
-      this.el.confirmTileBtn.textContent = '相手の選択を待っています...';
+      this.el.confirmTileBtn.textContent = '相手の選択を待っています…';
     } else if (state === STATES.JUDGING) {
-      this.el.confirmTileBtn.textContent = '判定中...';
+      this.el.confirmTileBtn.textContent = '判定中…';
     } else {
-      this.el.confirmTileBtn.textContent = '次のラウンドを準備中...';
+      this.el.confirmTileBtn.textContent = '次のラウンドを準備中…';
     }
   }
 
@@ -332,11 +337,15 @@ export class GameUI {
     });
   }
 
-  _renderMiniBacks(container, count, color) {
+  _renderMiniBacks(container, count, maxCount, color) {
     container.innerHTML = '';
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < maxCount; i += 1) {
       const el = document.createElement('span');
-      el.className = `mini-back ${color === COLORS.WHITE ? 'is-white' : 'is-black'}`;
+      if (i < count) {
+        el.className = `mini-tile-3d ${color === COLORS.WHITE ? 'is-white' : 'is-black'}`;
+      } else {
+        el.className = 'mini-slot-empty';
+      }
       container.appendChild(el);
     }
   }
@@ -348,7 +357,7 @@ export class GameUI {
       slot.className = 'card-slot is-empty';
       const span = document.createElement('span');
       span.className = 'slot-placeholder';
-      span.textContent = 'SET';
+      span.textContent = '選択';
       slot.appendChild(span);
       return;
     }
@@ -363,7 +372,7 @@ export class GameUI {
 
     const sub = document.createElement('span');
     sub.className = 'arena-tile-sub';
-    sub.textContent = color === COLORS.WHITE ? 'WHITE' : 'BLACK';
+    sub.textContent = color === COLORS.WHITE ? '白・奇数' : '黒・偶数';
 
     tile.append(num, sub);
     slot.appendChild(tile);
@@ -376,18 +385,18 @@ export class GameUI {
       slot.className = 'card-slot is-empty';
       const span = document.createElement('span');
       span.className = 'slot-placeholder';
-      span.textContent = 'WAIT';
+      span.textContent = '待機';
       slot.appendChild(span);
       return;
     }
     slot.className = 'card-slot is-filled';
     const tile = document.createElement('div');
     tile.className = `arena-tile ${oppColor === COLORS.WHITE ? 'is-white' : 'is-black'}`;
-    tile.innerHTML = HEX_EMBLEM_SVG;
+    tile.innerHTML = CHINESE_CREST_SVG;
 
     const sub = document.createElement('span');
     sub.className = 'arena-tile-sub';
-    sub.textContent = oppColor === COLORS.WHITE ? 'WHITE' : 'BLACK';
+    sub.textContent = oppColor === COLORS.WHITE ? '白' : '黒';
     tile.appendChild(sub);
     slot.appendChild(tile);
   }
@@ -402,24 +411,24 @@ export class GameUI {
 
       const rLabel = document.createElement('span');
       rLabel.className = 'hist-r';
-      rLabel.textContent = `R${r}`;
+      rLabel.textContent = String(r);
       cell.appendChild(rLabel);
 
       const item = byRound.get(r);
       if (item) {
         const oppDot = document.createElement('span');
         oppDot.className = `hist-opp-dot ${item.oppColor === COLORS.WHITE ? 'is-white' : 'is-black'}`;
-        oppDot.title = `相手: ${item.oppColor === COLORS.WHITE ? '白' : '黒'}`;
+        oppDot.title = `相手：${item.oppColor === COLORS.WHITE ? '白' : '黒'}`;
 
         const resSpan = document.createElement('span');
         let resClass = 'is-draw';
-        let resSymbol = '△';
+        let resSymbol = '分';
         if (item.winner === mySide) {
           resClass = mySide === SIDES.HOST ? 'is-host' : 'is-guest';
-          resSymbol = '○';
+          resSymbol = '勝';
         } else if (item.winner !== 'draw') {
           resClass = item.winner === SIDES.HOST ? 'is-host' : 'is-guest';
-          resSymbol = '×';
+          resSymbol = '敗';
         }
         resSpan.className = `hist-res ${resClass}`;
         resSpan.textContent = resSymbol;
@@ -432,7 +441,7 @@ export class GameUI {
       } else {
         const empty = document.createElement('span');
         empty.className = 'hist-r';
-        empty.textContent = '—';
+        empty.textContent = '・';
         cell.appendChild(empty);
       }
 
@@ -447,7 +456,7 @@ export class GameUI {
     const urgent = remainingSeconds <= 5;
     this.el.timerBar.style.width = `${ratio * 100}%`;
     this.el.timerBar.classList.toggle('is-urgent', urgent);
-    this.el.timerText.textContent = `${Math.max(0, Math.ceil(remainingSeconds))}s`;
+    this.el.timerText.textContent = `${Math.max(0, Math.ceil(remainingSeconds))}秒`;
     this.el.timerText.classList.toggle('is-urgent', urgent);
   }
 
@@ -464,8 +473,8 @@ export class GameUI {
     oppGames,
   }) {
     this.el.resultKicker.textContent = isMatchEnd
-      ? 'MATCH COMPLETE'
-      : `GAME ${gameNumber} FINISHED`;
+      ? '対局終了'
+      : `第${gameNumber}戦 決着`;
 
     const iWon = winner === mySide;
     const isDraw = winner === 'draw';
@@ -474,21 +483,21 @@ export class GameUI {
     }`;
 
     if (isMatchEnd) {
-      this.el.resultTitle.textContent = iWon ? 'MATCH VICTORY' : 'MATCH DEFEAT';
+      this.el.resultTitle.textContent = iWon ? '最終勝利' : '最終敗北';
       this.el.resultSubtitle.textContent = iWon
-        ? '2ゲーム先取でマッチに勝利しました！'
-        : `${oppName} が2ゲームを先取しました。`;
+        ? '2戦先取で最終勝利を収めました！'
+        : `${oppName} が2戦を先取しました。`;
       this.el.nextActionBtn.textContent = 'もう一戦する';
     } else if (isDraw) {
-      this.el.resultTitle.textContent = 'GAME DRAW';
-      this.el.resultSubtitle.textContent = '同点引き分けのため、次のゲームへ進みます。';
-      this.el.nextActionBtn.textContent = '次のゲームへ';
+      this.el.resultTitle.textContent = `${gameNumber}戦目 引き分け`;
+      this.el.resultSubtitle.textContent = '同点引き分けのため、次の対戦へ進みます。';
+      this.el.nextActionBtn.textContent = '次の対戦へ';
     } else {
-      this.el.resultTitle.textContent = iWon ? 'GAME WIN' : 'GAME LOSE';
+      this.el.resultTitle.textContent = iWon ? `${gameNumber}戦目 勝利` : `${gameNumber}戦目 敗北`;
       this.el.resultSubtitle.textContent = iWon
-        ? `ゲーム ${gameNumber} を獲得しました！`
-        : `${oppName} がゲーム ${gameNumber} を獲得しました。`;
-      this.el.nextActionBtn.textContent = '次のゲームへ';
+        ? `${gameNumber}戦目を獲得しました！`
+        : `${oppName} が${gameNumber}戦目を獲得しました。`;
+      this.el.nextActionBtn.textContent = '次の対戦へ';
     }
 
     this.el.resMyLabel.textContent = myName;
@@ -527,8 +536,8 @@ export class GameUI {
     }
     if (myRequested) {
       this.el.revealRequestBtn.disabled = true;
-      this.el.revealRequestBtn.textContent = '公開リクエスト送信済み';
-      this.el.revealStatusText.textContent = '相手の公開合意を待っています...';
+      this.el.revealRequestBtn.textContent = '公開希望を送信済み';
+      this.el.revealStatusText.textContent = '相手の公開合意を待っています…';
     } else if (oppRequested) {
       this.el.revealRequestBtn.disabled = false;
       this.el.revealStatusText.textContent = '相手が答え合わせ（履歴公開）を希望しています';
@@ -548,7 +557,7 @@ export class GameUI {
       const oppColor = getTileColor(oppVal);
 
       const tdR = document.createElement('td');
-      tdR.textContent = `R${item.round}`;
+      tdR.textContent = `${item.round}`;
 
       const tdMy = document.createElement('td');
       const myBadge = document.createElement('span');
@@ -559,13 +568,13 @@ export class GameUI {
       const tdRes = document.createElement('td');
       if (item.winner === mySide) {
         tdRes.textContent = '勝ち';
-        tdRes.style.color = '#7ee8ff';
+        tdRes.style.color = '#f5da93';
       } else if (item.winner === 'draw') {
         tdRes.textContent = '引分';
-        tdRes.style.color = '#ffd56b';
+        tdRes.style.color = '#d8b25c';
       } else {
         tdRes.textContent = '負け';
-        tdRes.style.color = '#ff7e98';
+        tdRes.style.color = '#ff9c90';
       }
       if (isUpsetRound(item.hostVal, item.guestVal)) {
         const upset = document.createElement('span');

@@ -40,8 +40,8 @@ class KoolonApp {
     this.gameNumber = 1;
     this.round = 1;
     this.firstPlayer = SIDES.HOST;
-    this.myName = 'HOST';
-    this.oppName = 'GUEST';
+    this.myName = '赤プレイヤー';
+    this.oppName = '青プレイヤー';
     this.myGames = 0;
     this.oppGames = 0;
     this.myRoundWins = 0;
@@ -53,7 +53,7 @@ class KoolonApp {
     this.myPlacedVal = null;
     this.oppPlacedColor = null;
     this.judgeVisual = 'idle';
-    this.judgeLabel = 'READY';
+    this.judgeLabel = '待機中';
     this.historyItems = []; // { round, oppColor, winner, myVal, myColor }
 
     // 答え合わせ・次ゲーム合意状態（ゲスト視点やUI表示用）
@@ -270,8 +270,8 @@ class KoolonApp {
 
     this.mode = 'online-host';
     this.mySide = SIDES.HOST;
-    this.myName = this._getNickname('HOST');
-    this.oppName = 'GUEST';
+    this.myName = this._getNickname('赤プレイヤー');
+    this.oppName = '青プレイヤー';
     this.turnTimeLimit = this.onlineTimerSec;
 
     this.ui.el.createRoomBtn.disabled = true;
@@ -329,8 +329,8 @@ class KoolonApp {
 
     this.mode = 'online-guest';
     this.mySide = SIDES.GUEST;
-    this.myName = this._getNickname('GUEST');
-    this.oppName = 'HOST';
+    this.myName = this._getNickname('青プレイヤー');
+    this.oppName = '赤プレイヤー';
     this.hostCtrl = null;
 
     this.ui.showConnecting(normalized);
@@ -378,8 +378,8 @@ class KoolonApp {
     this.transport.destroy();
     this.mode = 'cpu';
     this.mySide = SIDES.HOST;
-    this.myName = this._getNickname('PLAYER');
-    this.oppName = this.cpuDifficulty === 'easy' ? 'CPU (よわい)' : 'CPU (つよい)';
+    this.myName = this._getNickname('あなた');
+    this.oppName = this.cpuDifficulty === 'easy' ? 'CPU（よわい）' : 'CPU（つよい）';
     this.turnTimeLimit = this.cpuTimerSec;
 
     this.hostCtrl = new HostMatchController({ turnTimeLimit: this.turnTimeLimit });
@@ -418,7 +418,7 @@ class KoolonApp {
     this.myPlacedVal = null;
     this.oppPlacedColor = null;
     this.judgeVisual = 'idle';
-    this.judgeLabel = 'READY';
+    this.judgeLabel = '待機中';
     this.historyItems = [];
     this.myRevealRequested = false;
     this.oppRevealRequested = false;
@@ -783,7 +783,7 @@ class KoolonApp {
     this._stopTurnTimers();
     this.state = STATES.JUDGING;
     this.judgeVisual = 'judging';
-    this.judgeLabel = 'JUDGING';
+    this.judgeLabel = '判定中';
     this._render();
 
     this.judgingSoundStop = this.sound.playJudging(TIMINGS.JUDGING_MS);
@@ -812,13 +812,13 @@ class KoolonApp {
 
       this.judgeVisual = res.winner;
       if (res.winner === 'draw') {
-        this.judgeLabel = 'DRAW';
+        this.judgeLabel = '引分';
         this.sound.playDraw();
       } else if (res.winner === this.mySide) {
-        this.judgeLabel = 'WIN';
+        this.judgeLabel = '勝利';
         this.sound.playWin();
       } else {
-        this.judgeLabel = 'LOSE';
+        this.judgeLabel = '敗北';
         this.sound.playLose();
       }
       this._render();
@@ -834,7 +834,7 @@ class KoolonApp {
         this.myPlacedVal = null;
         this.oppPlacedColor = null;
         this.judgeVisual = 'idle';
-        this.judgeLabel = 'READY';
+        this.judgeLabel = '待機中';
         this._enterTurnState(res.nextFirst);
       }, TIMINGS.ROUND_RESULT_MS);
     }, TIMINGS.JUDGING_MS);
@@ -995,11 +995,11 @@ class KoolonApp {
     const modeLabel =
       this.mode === 'cpu'
         ? this.cpuDifficulty === 'easy'
-          ? 'CPU EASY'
-          : 'CPU HARD'
+          ? 'CPU・よわい'
+          : 'CPU・つよい'
         : this.mySide === SIDES.HOST
-          ? 'ONLINE HOST'
-          : 'ONLINE GUEST';
+          ? 'オンライン・赤'
+          : 'オンライン・青';
 
     this.ui.renderGame({
       gameNumber: this.gameNumber,
